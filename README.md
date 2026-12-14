@@ -5,7 +5,6 @@
 An end-to-end EDA project on the **Olist Brazilian E-Commerce** dataset. I merged the 9 source CSV files into one analysis-ready table (keeping only the business-relevant columns), cleaned it, and explored delivery performance, shipping costs, product categories, payments and customer reviews to pull out business insights.
 
 ---
-
 ## 📌 Project Overview
 
 | | |
@@ -13,7 +12,7 @@ An end-to-end EDA project on the **Olist Brazilian E-Commerce** dataset. I merge
 | **Goal** | Understand what drives delivery time, shipping cost and customer satisfaction on a marketplace |
 | **Data** | Olist Brazilian E-Commerce Public Dataset (9 CSV files) |
 | **Final table** | 25,326 rows × 24 columns (26 after feature engineering), 0 duplicate rows |
-| **Tools** | Python, Pandas, NumPy, Matplotlib, Seaborn, Jupyter / Google Colab |
+| **Tools** | Python, Pandas, NumPy, Matplotlib, Seaborn, Jupyter / Google Colab, PostgreSQL (pgAdmin), Excel |
 
 ---
 
@@ -28,7 +27,7 @@ The 9 original CSVs (orders, order items, customers, sellers, products, payments
 - **Reviews:** `review_score_mean`, `review_count`
 - **Geography:** `customer_state`, `seller_state`, `seller_id`
 
-**Engineered features:** `delivery_days` (purchase → customer delivery, in days) and `delivery_status` (earlier / on time / later vs. estimated date).
+**Engineered features:** `delivery_days` (purchase → customer delivery, in days) and `delivery_status` (Earlier / Later vs. the estimated delivery date), plus `purchase_year` and `purchase_month` extracted from the purchase timestamp.
 
 ---
 
@@ -89,7 +88,6 @@ Cross-state orders take nearly **2× as long** and cost noticeably more to ship.
 - Number of product photos has almost no linear correlation with price (0.05) or review score (0.02).
 
 ---
-
 ## 💡 Business Recommendations
 
 1. **Shorten and stabilise delivery times** — faster dispatch and more realistic delivery estimates should help ratings.
@@ -98,13 +96,37 @@ Cross-state orders take nearly **2× as long** and cost noticeably more to ship.
 4. **Keep installment options** for high-value carts, since credit-card buyers spend more per item.
 
 ---
+## 🗄️ SQL Analysis (PostgreSQL)
 
-## 🔮 Next Steps
+After the Python EDA, I loaded the cleaned table into **PostgreSQL** and answered 15 business questions with SQL, moving from basic aggregations to CTEs and subqueries.
 
-- Build an interactive **Power BI dashboard** on top of this cleaned table
-- Add SQL queries answering the same business questions
-- Extend the analysis to revenue trends, seller performance and customer segmentation
+**Table:** `olist` — one row per order item, composite primary key `(order_id, order_item_id)`. Prices use `NUMERIC`, dates use `TIMESTAMP`, and nulls are kept where an order never reached that stage (e.g. undelivered orders have no delivery date).
 
+### Questions answered
+
+| Level | # | Business question | SQL concepts |
+|---|---|---|---|
+| Basic | 1 | Total unique orders, customers, sellers and revenue | `COUNT(DISTINCT)`, `SUM` |
+| Basic | 2 | Orders and share (%) by order status | `GROUP BY`, subquery |
+| Basic | 3 | Top 10 customer states by orders and revenue | `GROUP BY`, `ORDER BY`, `LIMIT` |
+| Basic | 4 | Top 10 product categories by revenue | `GROUP BY`, `ORDER BY`, `LIMIT` |
+| Basic | 5 | Most used payment type and its average order value | `GROUP BY`, `ROUND` |
+| Basic | 6 | Average (and median) delivery time of delivered orders | `AVG`, `PERCENTILE_CONT` |
+| Intermediate | 7 | Month-wise orders and revenue trend, 2017 vs 2018 | multi-column `GROUP BY` |
+| Intermediate | 8 | States with the highest late-delivery rate | `FILTER`, `HAVING` |
+| Intermediate | 9 | Same-state vs. cross-state: delivery days, freight, late rate | `CASE WHEN` |
+| Intermediate | 10 | Categories (100+ items) with average review below 4 | `HAVING` |
+| Intermediate | 11 | Top 10 sellers by revenue and their average review | `SUM`, `ORDER BY`, `LIMIT` |
+| Intermediate | 12 | Categories where freight is the largest share of price | ratio of sums |
+| Intermediate | 13 | Average installments by price bucket (low / medium / high) | `CASE WHEN` buckets |
+| Intermediate | 14 | Repeat customer rate | CTE, `FILTER` |
+| Intermediate | 15 | Gap between estimated and actual delivery date by state | date arithmetic |
+
+### SQL practices followed
+- Orders are counted with `COUNT(DISTINCT order_id)` because one order can contain several items.
+- Delivery metrics are restricted to `order_status = 'delivered'` and non-null delivery dates, so undelivered orders do not distort averages.
+- Groups with fewer than 100 rows are excluded from rate comparisons (`HAVING COUNT(*) >= 100`) to avoid misleading percentages.
+- The placeholder category `'Unknown'` (missing category names) is excluded from category rankings.
 ---
 
 ## 👤 Author
